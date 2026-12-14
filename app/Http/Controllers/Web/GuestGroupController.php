@@ -13,7 +13,7 @@ class GuestGroupController extends Controller
 {
     public function index(Request $request, Event $event)
     {
-        abort_unless($request->user()->roleIn($event->organization_id), 403, 'Accès refusé.');
+        abort_unless($request->user()->canReadOrg($event->organization_id), 403, 'Accès refusé.');
 
         return view('espace.cercles.index', [
             'event' => $event,

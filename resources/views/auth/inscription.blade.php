@@ -63,21 +63,15 @@
 <form method="POST" action="{{ url('/inscription') }}" enctype="multipart/form-data" class="mt-5 space-y-4">
     @csrf
 
-    {{-- Type de compte : les champs de la suite s'adaptent --}}
-    <fieldset>
-        <legend class="etiquette">Vous êtes</legend>
-        <div class="mt-1.5 grid grid-cols-2 gap-2">
+    {{-- Type de compte : liste déroulante, Particulier par défaut --}}
+    <div>
+        <label for="account_type" class="etiquette">Type de compte</label>
+        <select id="account_type" name="account_type" class="{{ $champBase }}">
             @foreach ($types as $cle => [$libelle, $aide])
-                <label class="cursor-pointer">
-                    <input type="radio" name="account_type" value="{{ $cle }}" class="peer sr-only" @checked($typeActuel === $cle)>
-                    <span class="block rounded-xl border border-sand bg-white px-3 py-2.5 transition peer-checked:border-or peer-checked:bg-or/10 peer-checked:ring-2 peer-checked:ring-or/40 peer-focus-visible:ring-2 peer-focus-visible:ring-or">
-                        <span class="block text-sm font-semibold">{{ $libelle }}</span>
-                        <span class="block text-[11px] leading-tight text-muted">{{ $aide }}</span>
-                    </span>
-                </label>
+                <option value="{{ $cle }}" @selected($typeActuel === $cle)>{{ $libelle }} : {{ $aide }}</option>
             @endforeach
-        </div>
-    </fieldset>
+        </select>
+    </div>
 
     {{-- Entreprise, organisation, agence : nom --}}
     <div data-pour="entreprise organisation agence" class="space-y-4 {{ $affiche('entreprise organisation agence') }}">
@@ -148,7 +142,10 @@
     <div class="space-y-3">
         <x-champ nom="password" etiquette="Mot de passe" icone="lock" type="password" placeholder="Mot de passe" :requis="true" autocomplete="new-password" />
 
-        <ul id="regles-mdp" class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-muted">
+        {{-- Ligne de contrôle : rouge tant que le mot de passe n'est pas bon, verte quand il l'est --}}
+        <div id="ligne-mdp" class="h-1.5 w-full rounded-full bg-red-600 transition-colors duration-300" role="status" aria-live="polite" aria-label="Mot de passe non conforme"></div>
+
+        <ul id="regles-mdp" class="grid grid-cols-2 gap-x-3 gap-y-1 text-[11px] text-red-700">
             <li data-regle="longueur"><span class="coche">○</span> 8 caractères minimum</li>
             <li data-regle="casse"><span class="coche">○</span> Majuscule et minuscule</li>
             <li data-regle="chiffre"><span class="coche">○</span> Un chiffre</li>
@@ -173,6 +170,7 @@
 <script>
     (function () {
         const blocs = document.querySelectorAll('[data-pour]');
+        const selecteurType = document.getElementById('account_type');
         const libelles = {
             entreprise: { nom: "Nom de l'entreprise", legal: 'NINEA ou RCCM' },
             organisation: { nom: "Nom de l'organisation", legal: 'Numéro de récépissé ou NINEA' },
@@ -181,8 +179,7 @@
 
         // Les champs qui ne concernent pas le type choisi sont masqués et désactivés
         function appliquer() {
-            const choisi = document.querySelector('input[name="account_type"]:checked');
-            const type = choisi ? choisi.value : 'particulier';
+            const type = selecteurType.value || 'particulier';
 
             blocs.forEach((bloc) => {
                 const actif = bloc.dataset.pour.split(' ').includes(type);
@@ -202,7 +199,7 @@
             document.getElementById('phone').required = type !== 'particulier';
         }
 
-        document.querySelectorAll('input[name="account_type"]').forEach((r) => r.addEventListener('change', appliquer));
+        selecteurType.addEventListener('change', appliquer);
         appliquer();
 
         // Règles du mot de passe, vérifiées en direct
@@ -216,13 +213,23 @@
             symbole: (v) => /[^A-Za-z0-9À-ÿ\s]/.test(v),
         };
 
+        const ligne = document.getElementById('ligne-mdp');
+
         function verifier() {
+            let toutBon = true;
+
             document.querySelectorAll('[data-regle]').forEach((li) => {
                 const ok = regles[li.dataset.regle](mdp.value);
+                if (!ok) toutBon = false;
                 li.classList.toggle('text-emerald-700', ok);
-                li.classList.toggle('text-muted', !ok);
-                li.querySelector('.coche').textContent = ok ? '✓' : '○';
+                li.classList.toggle('text-red-700', !ok);
+                li.querySelector('.coche').textContent = ok ? '✓' : '✗';
             });
+
+            // Ligne rouge si le mot de passe n'est pas bon, verte s'il respecte toutes les règles
+            ligne.classList.toggle('bg-emerald-600', toutBon);
+            ligne.classList.toggle('bg-red-600', !toutBon);
+            ligne.setAttribute('aria-label', toutBon ? 'Mot de passe conforme' : 'Mot de passe non conforme');
 
             if (conf.value === '') {
                 accord.classList.add('hidden');

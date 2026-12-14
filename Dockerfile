@@ -7,7 +7,7 @@ RUN npm run build
 
 FROM dunglas/frankenphp:1-php8.4-bookworm AS base
 RUN cp "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
-    && install-php-extensions intl zip pdo_mysql
+    && install-php-extensions intl zip pdo_mysql gd bcmath
 WORKDIR /app
 
 FROM base AS dependencies
